@@ -1,0 +1,66 @@
+%%{init: {'theme':'base', 'themeVariables': { 'primaryColor':'#f0f0f0','primaryTextColor':'#000'}}}%%
+flowchart TD
+    subgraph Input["输入参数"]
+        A[Mask Logits<br/>可训练参数]
+        B[Prior<br/>SparseGPT结果]
+        C[Scale<br/>100→500]
+        D[Temperature<br/>4.0→0.05]
+    end
+    
+    subgraph Training["训练阶段 - Soft Mask"]
+        E[添加Gumbel噪声<br/>G ~ Gumbel0,1]
+        F[Noisy Logits<br/>= logits + G]
+        G[Scale放大<br/>× scale]
+        H[Temperature归一化<br/>/ temperature]
+        I[Softmax<br/>生成概率分布]
+        J[Top-2 Soft Selection<br/>连续值mask]
+        K[应用到权重<br/>W × M]
+        L[计算Loss<br/>可微分]
+    end
+    
+    subgraph Inference["推理阶段 - Hard Mask"]
+        M[不添加噪声<br/>直接使用logits]
+        N[Top-2 Hard Selection<br/>argmax选择最大2个]
+        O[Binary Mask<br/>0,1值]
+        P[应用到权重<br/>W × M]
+    end
+    
+    A --> E
+    B -.->|初始化| A
+    C --> G
+    D --> H
+    
+    E --> F
+    F --> G
+    G --> H
+    H --> I
+    I --> J
+    J --> K
+    K --> L
+    
+    A --> M
+    M --> N
+    N --> O
+    O --> P
+    
+    L -.->|反向传播<br/>更新logits| A
+    
+    subgraph Evolution["演化过程"]
+        Q[Step 0: τ=4.0, s=100<br/>平滑探索]
+        R[Step 1000: τ=0.4, s=300<br/>逐渐聚焦]
+        S[Step 2000: τ=0.05, s=500<br/>接近离散]
+    end
+    
+    Q --> R --> S
+    S -.->|准备切换| M
+    
+    classDef inputClass fill:#e3f2fd,stroke:#1976d2,stroke-width:2px
+    classDef trainClass fill:#fff3e0,stroke:#f57c00,stroke-width:2px
+    classDef inferClass fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    classDef evolClass fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    
+    class A,B,C,D inputClass
+    class E,F,G,H,I,J,K,L trainClass
+    class M,N,O,P inferClass
+    class Q,R,S evolClass
+

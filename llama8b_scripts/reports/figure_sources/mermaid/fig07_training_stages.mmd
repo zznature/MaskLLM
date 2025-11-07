@@ -1,0 +1,52 @@
+%%{init: {'theme':'base', 'themeVariables': { 'primaryColor':'#f0f0f0','primaryTextColor':'#000'}}}%%
+timeline
+    title MaskLLM训练三阶段演化
+    
+    section 阶段1: 探索 (0-500步)
+        参数配置 : Scale: 100→200
+                  : Temperature: 4.0→3.0
+                  : Learning Rate: 5e-5
+                  : Max Probability: 0.34→0.60
+        
+        训练特征 : Mask快速尝试不同2:4组合
+                  : Loss快速下降 (8.0→3.5)
+                  : Mask_diff较大 (0.08→0.05)
+                  : 梯度范数: 5.4→3.8
+        
+        优化策略 : 高温高探索性
+                  : 平滑概率分布
+                  : 充分搜索空间
+                  : 快速适应
+    
+    section 阶段2: 收敛 (500-1500步)
+        参数配置 : Scale: 200→400
+                  : Temperature: 3.0→1.0
+                  : Learning Rate: 5e-5→3e-5 (cosine)
+                  : Max Probability: 0.60→0.90
+        
+        训练特征 : Mask逐渐聚焦最优模式
+                  : Loss稳定下降 (3.5→2.0)
+                  : Mask_diff减小 (0.05→0.01)
+                  : 梯度范数: 3.8→1.5
+        
+        优化策略 : 温度逐渐降低
+                  : 分布逐渐尖锐
+                  : 聚焦高质量模式
+                  : 稳定优化
+    
+    section 阶段3: 精炼 (1500-2000步)
+        参数配置 : Scale: 400→500
+                  : Temperature: 1.0→0.05
+                  : Learning Rate: 3e-5→5e-6 (cosine)
+                  : Max Probability: 0.90→0.95
+        
+        训练特征 : Mask基本固定
+                  : Loss缓慢下降 (2.0→1.8)
+                  : Mask_diff极小 (<0.01)
+                  : 梯度范数: 1.5→0.5
+        
+        优化策略 : 极低温度
+                  : 接近离散mask
+                  : 准备推理模式
+                  : 微调稳定
+

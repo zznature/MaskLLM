@@ -1,0 +1,64 @@
+%%{init: {'theme':'base', 'themeVariables': { 'primaryColor':'#f0f0f0','primaryTextColor':'#000','primaryBorderColor':'#333','lineColor':'#333','secondaryColor':'#e0e0e0','tertiaryColor':'#fff'}}}%%
+flowchart TB
+    subgraph Input["输入"]
+        A[Dense预训练模型<br/>Llama8b]
+        B[训练数据<br/>C4 Dataset ~2B tokens]
+    end
+    
+    subgraph PreSparse["预稀疏阶段"]
+        C[SparseGPT剪枝]
+        D[Prior Mask生成]
+        C --> D
+    end
+    
+    subgraph MaskLLM["MaskLLM训练阶段"]
+        E[Mask Logits初始化<br/>从Prior]
+        F[Gumbel Softmax]
+        G[2:4约束<br/>Mask采样]
+        H[Weight × Mask]
+        I[前向传播<br/>Loss计算]
+        J[反向传播<br/>Mask梯度]
+        K[AdamW优化<br/>只更新Mask]
+        
+        E --> F
+        F --> G
+        G --> H
+        H --> I
+        I --> J
+        J --> K
+        K -.->|迭代2000步| F
+    end
+    
+    subgraph Output["输出"]
+        L[稀疏模型<br/>2:4结构化 50%稀疏率]
+        M[性能指标<br/>PPL ~7.5]
+    end
+    
+    subgraph Control["控制机制"]
+        N[Scale: 100→500]
+        O[Temperature: 4.0→0.05]
+        P[Prior Strength: 3.0]
+        Q[LR Mult: 10.0]
+    end
+    
+    A --> C
+    B --> I
+    D --> E
+    K --> L
+    L --> M
+    
+    N -.->|渐进式硬化| F
+    O -.->|渐进式硬化| F
+    P -.->|初始化| E
+    Q -.->|学习率倍数| K
+    
+    classDef inputClass fill:#e3f2fd,stroke:#1976d2,stroke-width:2px
+    classDef processClass fill:#fff3e0,stroke:#f57c00,stroke-width:2px
+    classDef outputClass fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    classDef controlClass fill:#fce4ec,stroke:#c2185b,stroke-width:2px
+    
+    class A,B inputClass
+    class C,D,E,F,G,H,I,J,K processClass
+    class L,M outputClass
+    class N,O,P,Q controlClass
+

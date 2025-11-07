@@ -1,0 +1,92 @@
+%%{init: {'theme':'base', 'themeVariables': { 'primaryColor':'#f0f0f0','primaryTextColor':'#000'}}}%%
+flowchart TB
+    subgraph Standard["标准Llama-2 (32K词汇表)"]
+        S1[词汇表大小<br/>32,000 tokens]
+        S2[Tokenizer<br/>SentencePiece]
+        S3[Embedding层<br/>32,000 × 4096<br/>≈ 131M参数]
+        S4[TP=8分片<br/>每GPU: 4,000参数]
+        S5[显存占用<br/>Embedding: ~0.5GB]
+        S6[标准处理<br/>无特殊配置]
+        
+        S1 --> S2 --> S3 --> S4 --> S5 --> S6
+    end
+    
+    subgraph Llama8b["Llama8b (119.7K词汇表)"]
+        L1[词汇表大小<br/>119,696 tokens<br/>3.74×标准]
+        L2[Tokenizer<br/>自定义Python实现]
+        L3[Embedding层<br/>119,696 × 4096<br/>≈ 490M参数<br/>3.74×标准]
+        L4[TP=8分片<br/>每GPU: 14,962参数<br/>3.74×标准]
+        L5[显存占用<br/>Embedding: ~2GB<br/>4×标准]
+        L6[特殊处理<br/>需要适配]
+        
+        L1 --> L2 --> L3 --> L4 --> L5 --> L6
+    end
+    
+    subgraph Challenges["Llama8b挑战"]
+        C1[挑战1: Tokenizer集成<br/>非标准实现需要封装]
+        C2[挑战2: 分片对齐<br/>119,696需要特殊处理]
+        C3[挑战3: 显存压力<br/>Embedding层增大4倍]
+        C4[挑战4: 配置一致性<br/>转换和训练必须统一]
+    end
+    
+    subgraph Solutions["解决方案"]
+        SOL1[解决1: Llama8bTokenizer封装<br/>实现标准接口]
+        SOL2[解决2: divisible-by=1<br/>不padding保持119,696]
+        SOL3[解决3: TP=8并行<br/>分散显存压力]
+        SOL4[解决4: 统一配置<br/>--vocab-size 119696]
+    end
+    
+    L2 -.->|导致| C1
+    L4 -.->|导致| C2
+    L5 -.->|导致| C3
+    L6 -.->|导致| C4
+    
+    C1 -.->|解决| SOL1
+    C2 -.->|解决| SOL2
+    C3 -.->|解决| SOL3
+    C4 -.->|解决| SOL4
+    
+    subgraph Comparison["关键对比"]
+        direction LR
+        CMP1["参数量增长<br/>131M → 490M<br/>+274%"]
+        CMP2["显存增长<br/>0.5GB → 2GB<br/>+300%"]
+        CMP3["分片大小<br/>4K → 14.96K<br/>+274%"]
+        CMP4["处理复杂度<br/>标准 → 需要适配<br/>中等"]
+    end
+    
+    S3 -.-> CMP1
+    S5 -.-> CMP2
+    S4 -.-> CMP3
+    S6 -.-> CMP4
+    
+    L3 -.-> CMP1
+    L5 -.-> CMP2
+    L4 -.-> CMP3
+    L6 -.-> CMP4
+    
+    subgraph Impact["技术影响"]
+        IMP1[转换时间<br/>+18%]
+        IMP2[前向速度<br/>+10%]
+        IMP3[通信开销<br/>+15%]
+        IMP4[工程复杂度<br/>中等]
+    end
+    
+    CMP1 -.-> IMP1
+    CMP2 -.-> IMP2
+    CMP3 -.-> IMP3
+    CMP4 -.-> IMP4
+    
+    classDef standardClass fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    classDef llama8bClass fill:#e3f2fd,stroke:#1976d2,stroke-width:2px
+    classDef challengeClass fill:#ffebee,stroke:#c62828,stroke-width:2px
+    classDef solutionClass fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    classDef compareClass fill:#fff3e0,stroke:#f57c00,stroke-width:2px
+    classDef impactClass fill:#fce4ec,stroke:#c2185b,stroke-width:2px
+    
+    class S1,S2,S3,S4,S5,S6 standardClass
+    class L1,L2,L3,L4,L5,L6 llama8bClass
+    class C1,C2,C3,C4 challengeClass
+    class SOL1,SOL2,SOL3,SOL4 solutionClass
+    class CMP1,CMP2,CMP3,CMP4 compareClass
+    class IMP1,IMP2,IMP3,IMP4 impactClass
+

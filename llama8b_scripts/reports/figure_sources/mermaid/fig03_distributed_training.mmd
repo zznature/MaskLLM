@@ -1,0 +1,109 @@
+%%{init: {'theme':'base', 'themeVariables': { 'primaryColor':'#f0f0f0','primaryTextColor':'#000'}}}%%
+flowchart TB
+    subgraph DataLayer["数据层"]
+        D1[训练数据<br/>C4 Dataset]
+        D2[DataLoader<br/>分布式采样]
+        D3[Mini-batch<br/>per GPU]
+    end
+    
+    subgraph ModelParallel["模型并行层 - Tensor Parallel (TP=8)"]
+        direction LR
+        M1[GPU 0<br/>Vocab: 0-14961<br/>Attn: 0-511]
+        M2[GPU 1<br/>Vocab: 14962-29923<br/>Attn: 512-1023]
+        M3[GPU 2<br/>...]
+        M4[GPU 3<br/>...]
+        M5[GPU 4<br/>...]
+        M6[GPU 5<br/>...]
+        M7[GPU 6<br/>...]
+        M8[GPU 7<br/>Vocab: 104734-119695<br/>Attn: 3584-4095]
+    end
+    
+    subgraph Forward["前向传播"]
+        F1[Embedding查找<br/>分片处理]
+        F2[All-Reduce<br/>同步embedding]
+        F3[Attention计算<br/>Column Parallel]
+        F4[FFN计算<br/>Row Parallel]
+        F5[输出Logits<br/>分片输出]
+    end
+    
+    subgraph Backward["反向传播"]
+        B1[计算Loss<br/>分布式loss]
+        B2[反向传播<br/>梯度计算]
+        B3[All-Reduce Gradients<br/>同步梯度]
+        B4[Gradient Clipping<br/>全局范数]
+    end
+    
+    subgraph Optimizer["优化器更新"]
+        O1[AdamW优化<br/>每GPU独立]
+        O2[Mask Logits更新<br/>lr × 10]
+        O3[参数同步检查<br/>保持一致性]
+    end
+    
+    subgraph Checkpoint["Checkpoint管理"]
+        C1[分片保存<br/>mp_rank_XX]
+        C2[原子写入<br/>临时文件+replace]
+        C3[元数据保存<br/>iteration信息]
+    end
+    
+    subgraph Communication["通信机制"]
+        COM1[NCCL<br/>GPU间通信]
+        COM2[All-Reduce<br/>同步操作]
+        COM3[Point-to-Point<br/>数据传输]
+    end
+    
+    D1 --> D2 --> D3
+    D3 --> M1 & M2 & M3 & M4 & M5 & M6 & M7 & M8
+    
+    M1 & M2 & M3 & M4 & M5 & M6 & M7 & M8 --> F1
+    F1 --> F2 --> F3 --> F4 --> F5
+    
+    F5 --> B1 --> B2 --> B3 --> B4
+    
+    B4 --> O1 --> O2 --> O3
+    
+    O3 --> C1 --> C2 --> C3
+    
+    COM1 -.->|支持| F2
+    COM2 -.->|支持| B3
+    COM3 -.->|支持| F3
+    
+    subgraph Memory["显存管理"]
+        MEM1[模型参数<br/>~2GB/GPU]
+        MEM2[激活值<br/>~4GB/GPU]
+        MEM3[梯度<br/>~2GB/GPU]
+        MEM4[优化器状态<br/>~4GB/GPU]
+    end
+    
+    M1 -.-> MEM1
+    F3 -.-> MEM2
+    B2 -.-> MEM3
+    O1 -.-> MEM4
+    
+    subgraph Performance["性能指标"]
+        P1[通信开销<br/>All-Reduce: ~5%]
+        P2[计算效率<br/>GPU利用率: ~85%]
+        P3[显存占用<br/>~12GB/GPU]
+    end
+    
+    COM2 -.-> P1
+    F3 -.-> P2
+    MEM1 -.-> P3
+    
+    classDef dataClass fill:#e3f2fd,stroke:#1976d2,stroke-width:2px
+    classDef modelClass fill:#fff3e0,stroke:#f57c00,stroke-width:2px
+    classDef computeClass fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    classDef optimClass fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    classDef ckptClass fill:#fce4ec,stroke:#c2185b,stroke-width:2px
+    classDef commClass fill:#e0f2f1,stroke:#00796b,stroke-width:2px
+    classDef memClass fill:#fff9c4,stroke:#f57f17,stroke-width:2px
+    classDef perfClass fill:#f1f8e9,stroke:#689f38,stroke-width:2px
+    
+    class D1,D2,D3 dataClass
+    class M1,M2,M3,M4,M5,M6,M7,M8 modelClass
+    class F1,F2,F3,F4,F5,B1,B2,B3,B4 computeClass
+    class O1,O2,O3 optimClass
+    class C1,C2,C3 ckptClass
+    class COM1,COM2,COM3 commClass
+    class MEM1,MEM2,MEM3,MEM4 memClass
+    class P1,P2,P3 perfClass
+

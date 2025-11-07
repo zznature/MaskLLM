@@ -1,0 +1,88 @@
+%%{init: {'theme':'base', 'themeVariables': { 'primaryColor':'#f0f0f0','primaryTextColor':'#000'}}}%%
+flowchart TB
+    subgraph HF["HuggingFace格式"]
+        A[Llama8b模型<br/>pytorch_model.bin]
+        B[自定义Tokenizer<br/>tokenizer.py + vocab.txt]
+        C[配置文件<br/>config.json]
+    end
+    
+    subgraph Challenge["技术挑战"]
+        D1[超大词汇表<br/>119,696 tokens]
+        D2[自定义Tokenizer<br/>非标准实现]
+        D3[Tensor并行分片<br/>TP=8配置]
+    end
+    
+    subgraph Solution["解决方案"]
+        E1[Tokenizer适配器<br/>Llama8bTokenizer封装]
+        E2[Checkpoint转换<br/>loader_llama8b_hf.py]
+        E3[词汇表对齐<br/>make-vocab-size-divisible-by 1]
+    end
+    
+    subgraph Conversion["转换流程"]
+        F[加载HF模型<br/>AutoModelForCausalLM]
+        G[提取权重<br/>逐层转换]
+        H[重组为Megatron格式<br/>QKV合并等]
+        I[分片处理<br/>TP=8分片]
+        J[保存Megatron Checkpoint<br/>mp_rank_00 ~ mp_rank_07]
+    end
+    
+    subgraph Megatron["Megatron格式"]
+        K[模型权重<br/>model_optim_rng.pt × 8]
+        L[Tokenizer集成<br/>build_tokenizer支持]
+        M[训练配置<br/>--vocab-size 119696]
+    end
+    
+    subgraph Validation["验证"]
+        N[权重一致性<br/>数值级验证]
+        O[加载测试<br/>分布式加载]
+        P[推理验证<br/>前向传播测试]
+    end
+    
+    A --> F
+    B --> E1
+    C --> G
+    
+    D1 -.->|挑战| E3
+    D2 -.->|挑战| E1
+    D3 -.->|挑战| I
+    
+    E1 --> L
+    E2 --> G
+    E3 --> M
+    
+    F --> G --> H --> I --> J
+    
+    J --> K
+    E1 --> L
+    J --> M
+    
+    K --> N
+    L --> O
+    M --> P
+    
+    subgraph KeyConfig["关键配置"]
+        Q[vocab_size: 119696<br/>不padding]
+        R[TP=8分片<br/>每GPU: 14962参数]
+        S[tokenizer集成<br/>Megatron框架]
+    end
+    
+    Q -.-> M
+    R -.-> I
+    S -.-> L
+    
+    classDef hfClass fill:#e3f2fd,stroke:#1976d2,stroke-width:2px
+    classDef challengeClass fill:#ffebee,stroke:#c62828,stroke-width:2px
+    classDef solutionClass fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    classDef processClass fill:#fff3e0,stroke:#f57c00,stroke-width:2px
+    classDef megatronClass fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    classDef validClass fill:#e0f2f1,stroke:#00796b,stroke-width:2px
+    classDef configClass fill:#fce4ec,stroke:#c2185b,stroke-width:2px
+    
+    class A,B,C hfClass
+    class D1,D2,D3 challengeClass
+    class E1,E2,E3 solutionClass
+    class F,G,H,I,J processClass
+    class K,L,M megatronClass
+    class N,O,P validClass
+    class Q,R,S configClass
+

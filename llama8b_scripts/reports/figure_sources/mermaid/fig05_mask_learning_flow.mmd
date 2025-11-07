@@ -1,0 +1,85 @@
+%%{init: {'theme':'base', 'themeVariables': { 'primaryColor':'#f0f0f0'}}}%%
+flowchart TD
+    subgraph Init["初始化阶段"]
+        A[SparseGPT预稀疏<br/>生成稀疏权重]
+        B[提取稀疏模式<br/>0/1 pattern]
+        C[生成Prior Mask<br/>logits: +3.0/-3.0]
+        A --> B --> C
+    end
+    
+    subgraph Forward["前向传播"]
+        D[Mask Logits<br/>可训练参数]
+        E[Gumbel Softmax<br/>生成soft mask]
+        F[权重掩码<br/>W ⊙ M]
+        G[Sparse Linear<br/>稀疏前向传播]
+        H[计算输出<br/>logits]
+        I[语言模型Loss<br/>+ 正则化Loss]
+        
+        D --> E --> F --> G --> H --> I
+    end
+    
+    subgraph Backward["反向传播"]
+        J[∂Loss/∂output]
+        K[∂Loss/∂mask<br/>通过Gumbel Softmax]
+        L[∂Loss/∂mask_logits<br/>可微分]
+        M[权重冻结<br/>∂Loss/∂weight = 0]
+        
+        I --> J
+        J --> K
+        K --> L
+        J -.-> M
+    end
+    
+    subgraph Optimize["优化更新"]
+        N[AdamW Optimizer<br/>β₁=0.9, β₂=0.95]
+        O[Mask LR<br/>= base_lr × 10]
+        P[梯度裁剪<br/>clip_grad=1.0]
+        Q[更新Mask Logits<br/>θ_t = θ_t-1 - lr × grad]
+        
+        L --> P
+        P --> N
+        O --> N
+        N --> Q
+    end
+    
+    subgraph Control["控制参数"]
+        R[Scale Multiplier<br/>线性增长100→500]
+        S[Temperature<br/>指数衰减4.0→0.05]
+        T[学习率<br/>Cosine衰减5e-5→5e-6]
+        U[正则化<br/>weight_reg=1e-5]
+    end
+    
+    C --> D
+    Q -.->|迭代| D
+    
+    R -.-> E
+    S -.-> E
+    T -.-> N
+    U -.-> I
+    
+    subgraph Monitor["监控指标"]
+        V[Max Probability<br/>0.34→0.95]
+        W[Mask Difference<br/>0.08→0.001]
+        X[Gradient Norm<br/>0.1-10范围]
+        Y[PPL<br/>持续下降]
+    end
+    
+    E -.-> V
+    Q -.-> W
+    L -.-> X
+    I -.-> Y
+    
+    classDef initClass fill:#e3f2fd,stroke:#1976d2,stroke-width:2px
+    classDef forwardClass fill:#fff3e0,stroke:#f57c00,stroke-width:2px
+    classDef backwardClass fill:#ffebee,stroke:#c62828,stroke-width:2px
+    classDef optimClass fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    classDef controlClass fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    classDef monitorClass fill:#e0f2f1,stroke:#00796b,stroke-width:2px
+    
+    class A,B,C initClass
+    class D,E,F,G,H,I forwardClass
+    class J,K,L,M backwardClass
+    class N,O,P,Q optimClass
+    class R,S,T,U controlClass
+    class V,W,X,Y monitorClass
+
