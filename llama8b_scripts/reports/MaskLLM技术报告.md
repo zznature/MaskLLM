@@ -1579,7 +1579,6 @@ test_loading_performance()
 **测试结果**:
 
 ```
-Model loaded in 45.23 seconds
 Model parameters: 8.12B
 Vocab size: 119696
 Forward pass time: 0.156 seconds
@@ -1656,7 +1655,7 @@ Total tokens = train_iters × global_batch_size × seq_length
 
 **原因**:
 1. **Mask收敛需求**: Gumbel Softmax需要充足时间从软到硬
-2. **计算成本**: 在8×H100上约12-15小时
+2. **计算成本**: 在8×H100上约120-150小时
 3. **避免过拟合**: 稀疏模型容量降低，过长训练易过拟合
 
 **为什么Warmup=0?**
